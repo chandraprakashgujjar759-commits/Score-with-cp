@@ -33,3 +33,4 @@ The viewer link contains the Firebase web API key and a random match identifier.
 
 ## Important limitations
 This is an expanded starter, not a fully validated professional scoring product. Live sharing is implemented but cannot work until Firebase is configured and the viewer page is deployed to Hosting. It requires network connectivity. Match score updates are sent after scoring actions. The tournament fixture results are still manually entered and are not automatically linked to match scorecards. Test follow-on/declaration rules, DLS, detailed dismissal legality, advanced charts, PDF export and full cricket-law edge cases remain incomplete. Test on a real device before relying on it for an official match.
+    
