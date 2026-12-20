@@ -16,5 +16,5 @@ jobs:
           distribution: 'temurin'
 
       - name: Build with Gradle
-        run: ./gradlew assembleDebug
         
+        ​run: bash ./gradlew assembleDebug
