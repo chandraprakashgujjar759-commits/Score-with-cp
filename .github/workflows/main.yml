@@ -1,7 +1,4 @@
-name: Build Android App
-
 on:
-
   push:
     branches: [ main ]
 
@@ -17,5 +14,9 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
       - name: Build with Gradle
-        run: bash ./gradlew assembleDebug
+        runs: ./gradlew assembleDebug
+        
