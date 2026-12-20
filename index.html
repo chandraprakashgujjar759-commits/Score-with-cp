@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Score with Sippy — Pro Cricket Scorecard</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --card: #131d33;
+      --card2: #192642;
+      --text: #eef4ff;
+      --muted: #9fb0cc;
+      --accent: #22c55e;
+      --accent2: #38bdf8;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --border: rgba(255,255,255,0.1);
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    header {
+      position: sticky; top: 0; z-index: 10;
+      background: rgba(11,18,32,0.92); backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border); padding: 12px 16px;
+      display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center;
+    }
+    .brand { font-weight: 800; font-size: 1.1rem; color: var(--accent); }
+    .tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+    button, input, select {
+      background: var(--card2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 10px; font-size: 0.9rem;
+    }
+    button { cursor: pointer; font-weight: 600; }
+    button.primary { background: var(--accent); color: #052e16; border: none; }
+    button.warn { background: var(--warn); color: #1f1300; border: none; }
+    button.danger { background: var(--danger); color: #fff; border: none; }
+    button.active { outline: 2px solid var(--accent2); }
+    main { max-width: 1280px; margin: 16px auto; padding: 0 14px 40px; }
+    .grid { display: grid; gap: 12px; }
+    .g2 { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+    .g4 { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px;
+    }
+    h2, h3 { margin: 0 0 10px; font-size: 1rem; }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+    .score-big { font-size: 2rem; font-weight: 800; color: var(--accent2); }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { border-bottom: 1px solid var(--border); padding: 7px 6px; text-align: left; }
+    th { color: var(--muted); }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--card2); font-size: 0.78rem; }
+    canvas { width: 100%; height: 210px; background: var(--card2); border-radius: 10px; }
+  </style>
+</head>
+<body>
+<header>
+  <div class="brand">🏏 Score with Sippy</div>
+  <div class="tabs" id="tabs">
+    <button class="active" data-tab="match">Live Scoring</button>
+    <button data-tab="setup">Match & Rules</button>
+    <button data-tab="players">Lifetime Players (ID)</button>
+    <button data-tab="analytics">Graphs & Insights</button>
+    <button data-tab="series">Test Series & Tournaments</button>
+    <button data-tab="share">Live Share</button>
+  </div>
+</header>
+
+<main>
+  <!-- LIVE SCORING -->
+  <section id="tab-match" class="tab-panel active grid">
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <div>
+          <div class="muted" id="matchMeta">Quick Match • Toss: -</div>
+          <div class="score-big" id="bigScore">0/0 (0.0)</div>
+          <div class="muted" id="runRates">CRR: 0.00 | RRR: - | Projected: 0 | Powerplay: ON</div>
+        </div>
+        <div class="row">
+          <button class="warn" id="btnSwap">Strike Change</button>
+          <button id="btnUndo">Undo / Correction</button>
+          <button class="danger" id="btnDeclare">Declare Innings</button>
+        </div>
+      </div>
+      <div class="row" style="margin-top:10px" id="thisOverBalls"></div>
+    </div>
+
+    <div class="grid g2">
+      <div class="card">
+        <h3>Manual Ball Entry</h3>
+        <div class="row" style="margin-bottom:8px">
+          <select id="selStriker"></select>
+          <select id="selNonStriker"></select>
+          <select id="selBowler"></select>
+        </div>
+        <div class="row" style="margin-bottom:8px">
+          <button class="primary" onclick="addBall(0)">0</button>
+          <button class="primary" onclick="addBall(1)">1</button>
+          <button class="primary" onclick="addBall(2)">2</button>
+          <button class="primary" onclick="addBall(3)">3</button>
+          <button class="primary" onclick="addBall(4)">4</button>
+          <button class="primary" onclick="addBall(6)">6</button>
+          <button onclick="addExtra('WD')">Wide</button>
+          <button onclick="addExtra('NB')">No Ball</button>
+          <button onclick="addExtra('B')">Bye</button>
+          <button onclick="addExtra('LB')">Leg Bye</button>
+        </div>
+        <div class="row">
+          <select id="dismissType">
+            <option value="Bowled">Bowled</option>
+            <option value="Caught">Caught</option>
+            <option value="LBW">LBW</option>
+            <option value="Stumping">Stumping</option>
+            <option value="Hit Wicket">Hit Wicket</option>
+            <option value="Retired Hurt">Retired Hurt</option>
+            <option value="Retired Out">Retired Out</option>
+          </select>
+          <button class="danger" onclick="addWicket()">Wicket</button>
+          <button onclick="addFieldNote('Dropped Catch')">Dropped Catch</button>
+          <input id="savedRunsInput" type="number" placeholder="Runs Saved" style="width:110px" />
+          <button onclick="addSavedRuns()">Save Runs</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Match Insights & Awards</h3>
+        <div id="insightsBox" class="muted"></div>
+        <hr style="border-color:var(--border);margin:10px 0">
+        <div class="row">
+          <label class="muted">DLS / Target: <input id="targetInput" type="number" style="width:85px" onchange="renderAll()"></label>
+          <span class="pill" id="freeHitBadge">Free Hit: OFF</span>
+          <span class="pill" id="partnershipPill">Partnership: 0 (0)</span>
+          <span class="pill" id="openingPill">Opening: 0</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Full Batting Scorecard</h3>
+      <div style="overflow:auto"><table id="batTable"></table></div>
+    </div>
+
+    <div class="card">
+      <h3>Full Bowling Scorecard</h3>
+      <div style="overflow:auto"><table id="bowlTable"></table></div>
+    </div>
+
+    <div class="grid g2">
+      <div class="card"><h3>Fall of Wickets (FOW)</h3><div id="fowList" class="muted"></div></div>
+      <div class="card"><h3>Match Log (Pressure / Momentum / Notes)</h3><div id="logList" class="muted" style="max-height:180px;overflow:auto"></div></div>
+    </div>
+  </section>
+
+  <!-- MATCH & RULES -->
+  <section id="tab-setup" class="tab-panel card grid">
+    <h3>Match Setup & Umpire Rules</h3>
+    <div class="grid g4">
+      <input id="teamAInput" placeholder="Team A" value="India XI" />
+      <input id="teamBInput" placeholder="Team B" value="Rajasthan XI" />
+      <input id="oversLimitInput" type="number" placeholder="Overs" value="20" />
+      <input id="tossInput" placeholder="Toss Details" value="India XI won toss & bat" />
+    </div>
+    <div class="grid g4">
+      <label><input type="checkbox" id="ruleNbRun" checked> No-Ball Run Count</label>
+      <label><input type="checkbox" id="ruleWdRun" checked> Wide Ball Run Count</label>
+      <label><input type="checkbox" id="ruleFreeHit" checked> Free Hit After No-Ball</label>
+      <select id="formatSelect">
+        <option value="Quick Match">Quick Match</option>
+        <option value="Tournament">Tournament</option>
+        <option value="Test Series">Test Series</option>
+      </select>
+    </div>
+    <div class="row">
+      <button class="primary" onclick="applySetup()">Save Rules & Start Match</button>
+      <button class="danger" onclick="resetMatch()">New Match Reset</button>
+    </div>
+  </section>
+
+  <!-- LIFETIME PLAYERS -->
+  <section id="tab-players" class="tab-panel grid">
+    <div class="card">
+      <h3>Register / Add Player (Lifetime Unique ID)</h3>
+      <div class="row">
+        <input id="newPlayerName" placeholder="Player Name" />
+        <input id="newPlayerId" placeholder="Custom ID (optional, e.g. PLY-101)" />
+        <select id="newPlayerTeam"></select>
+        <button class="primary" onclick="registerPlayer()">Add / Link Player</button>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <input id="searchPlayerInput" placeholder="Search by Unique ID or Name..." oninput="renderPlayers()" style="flex:1" />
+      </div>
+    </div>
+    <div class="card">
+      <h3>Player Career Stats & Rankings</h3>
+      <div style="overflow:auto"><table id="careerTable"></table></div>
+    </div>
+  </section>
+
+  <!-- ANALYTICS -->
+  <section id="tab-analytics" class="tab-panel grid g2">
+    <div class="card"><h3>Worm Graph (Runs vs Overs)</h3><canvas id="wormCanvas"></canvas></div>
+    <div class="card"><h3>Run Rate & Over-wise Runs</h3><canvas id="rrCanvas"></canvas></div>
+  </section>
+
+  <!-- SERIES & TOURNAMENTS -->
+  <section id="tab-series" class="tab-panel grid g2">
+    <div class="card">
+      <h3>Test Series Column</h3>
+      <div class="row">
+        <input id="testSeriesName" placeholder="Series Name (e.g. Border-Gavaskar)" />
+        <button onclick="addSeriesItem('test')">Add Test Match</button>
+      </div>
+      <ul id="testSeriesList"></ul>
+    </div>
+    <div class="card">
+      <h3>Tournament Column</h3>
+      <div class="row">
+        <input id="tournamentName" placeholder="Tournament Name (e.g. Bhadra Cup)" />
+        <button onclick="addSeriesItem('tour')">Add Tournament Match</button>
+      </div>
+      <ul id="tournamentList"></ul>
+    </div>
+  </section>
+
+  <!-- LIVE SHARE -->
+  <section id="tab-share" class="tab-panel card grid">
+    <h3>Live Score Sharing (Firebase / JSON)</h3>
+    <p class="muted">अपनी Firebase Realtime Database URL डालें ताकि viewer.html या दूसरे लोग मोबाइल पर लाइव स्कोर देख सकें।</p>
+    <input id="fbUrlInput" placeholder="https://your-project-default-rtdb.firebaseio.com/live_match.json" />
+    <div class="row">
+      <button class="primary" onclick="pushLiveScore()">Push Live Score Now</button>
+      <button onclick="exportJson()">Export JSON</button>
+    </div>
+    <pre id="shareStatus" class="muted"></pre>
+  </section>
+</main>
+
+<script>
+const STORAGE_KEY = 'score_with_sippy_pro_v1';
+
+const defaultState = () => ({
+  format: 'Quick Match',
+  teamA: 'India XI',
+  teamB: 'Rajasthan XI',
+  toss: 'India XI won toss & bat',
+  oversLimit: 20,
+  target: null,
+  freeHit: false,
+  rules: { nbRun: true, wdRun: true, freeHit: true },
+  battingTeam: 'India XI',
+  bowlingTeam: 'Rajasthan XI',
+  runs: 0, wickets: 0, legalBalls: 0,
+  extras: { wd: 0, nb: 0, b: 0, lb: 0 },
+  partnershipRuns: 0, partnershipBalls: 0,
+  openingPartnership: null,
+  fow: [],
+  overHistory: [[]],
+  worm: [0],
+  logs: [],
+  history: [],
+  players: {
+    'PLY-001': seedPlayer('PLY-001', 'Sippy Gurjar', 'India XI'),
+    'PLY-002': seedPlayer('PLY-002', 'Aarav Sharma', 'India XI'),
+    'PLY-003': seedPlayer('PLY-003', 'Vikram Rathore', 'Rajasthan XI'),
+    'PLY-004': seedPlayer('PLY-004', 'Rohit Verma', 'Rajasthan XI')
+  },
+  strikerId: 'PLY-001',
+  nonStrikerId: 'PLY-002',
+  bowlerId: 'PLY-003',
+  testSeries: [],
+  tournaments: [],
+  firebaseUrl: ''
+});
+
+function seedPlayer(id, name, team) {
+  return {
+    id, name, team,
+    matches: 0, innings: 0, notOuts: 0,
+    runs: 0, balls: 0, fours: 0, sixes: 0,
+    fifties: 0, hundreds: 0, thirties: 0, highest: 0,
+    dismissal: 'Not Out',
+    bowlBalls: 0, maidens: 0, runsConceded: 0, wickets: 0,
+    wides: 0, noBalls: 0, bestBowling: { w: 0, r: 999 },
+    threeW: 0, fiveW: 0,
+    savedRuns: 0, droppedCatches: 0,
+    recentForm: [],
+    matchBatRuns: 0, matchBowlW: 0, matchBowlR: 0, matchBowlBalls: 0,
+    vsBowler: {}
+  };
+}
+
+let state = loadState();
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? { ...defaultState(), ...JSON.parse(raw) } : defaultState();
+  } catch { return defaultState(); }
+}
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+function snapshot() {
+  state.history.push(JSON.stringify({ ...state, history: [] }));
+  if (state.history.length > 30) state.history.shift();
+}
+
+function undo() {
+  if (!state.history.length) return;
+  const prev = JSON.parse(state.history.pop());
+  state = { ...prev, history: state.history };
+  saveState(); renderAll();
+}
+document.getElementById('btnUndo').onclick = undo;
+
+function registerPlayer() {
+  const name = document.getElementById('newPlayerName').value.trim();
+  if (!name) return;
+  let id = document.getElementById('newPlayerId').value.trim().toUpperCase();
+  if (!id) id = 'PLY-' + String(Object.keys(state.players).length + 1).padStart(3, '0');
+  const team = document.getElementById('newPlayerTeam').value || state.teamA;
+  if (!state.players[id]) {
+    state.players[id] = seedPlayer(id, name, team);
+  } else {
+    state.players[id].name = name;
+    state.players[id].team = team;
+  }
+  document.getElementById('newPlayerName').value = '';
+  document.getElementById('newPlayerId').value = '';
+  saveState(); renderAll();
+}
+
+function addBall(runs) {
+  snapshot();
+  const bat = state.players[state.strikerId];
+  const bowl = state.players[state.bowlerId];
+  bat.runs += runs; bat.balls += 1; bat.matchBatRuns += runs;
+  if (runs === 4) bat.fours += 1;
+  if (runs === 6) bat.sixes += 1;
+  if (bat.matchBatRuns > bat.highest) bat.highest = bat.matchBatRuns;
+
+  bowl.runsConceded += runs; bowl.bowlBalls += 1;
+  bowl.matchBowlR += runs; bowl.matchBowlBalls += 1;
+  bat.vsBowler[bowl.id] = (bat.vsBowler[bowl.id] || 0) + runs;
+
+  state.runs += runs;
+  state.partnershipRuns += runs;
+  state.partnershipBalls += 1;
+  if (state.openingPartnership === null && state.wickets === 0) state.openingPartnership = state.runs;
+
+  state.legalBalls += 1;
+  state.freeHit = false;
+  state.overHistory[state.overHistory.length - 1].push(String(runs));
+  state.logs.unshift(`Over ${oversStr()}: ${bat.name} scored ${runs} off ${bowl.name}`);
+
+  if (runs % 2 === 1) swapStrike();
+  checkEndOfOver();
+  saveState(); renderAll();
+}
+
+function addExtra(type) {
+  snapshot();
+  const bowl = state.players[state.bowlerId];
+  const bat = state.players[state.strikerId];
+  const curOver = state.overHistory[state.overHistory.length - 1];
+
+  if (type === 'WD') {
+    const r = state.rules.wdRun ? 1 : 0;
+    state.runs += r; state.extras.wd += r;
+    bowl.runsConceded += r; bowl.wides += 1; bowl.matchBowlR += r;
+    curOver.push(r ? 'Wd' : 'Wd(0)');
+    state.logs.unshift(`Wide (${r} run) by ${bowl.name}`);
+  } else if (type === 'NB') {
+    const r = state.rules.nbRun ? 1 : 0;
+    state.runs += r; state.extras.nb += r;
+    bowl.runsConceded += r; bowl.noBalls += 1; bowl.matchBowlR += r;
+    if (state.rules.freeHit) state.freeHit = true;
+    curOver.push('NB');
+    state.logs.unshift(`No Ball! Free Hit ${state.freeHit ? 'ON' : 'OFF'}`);
+  } else if (type === 'B' || type === 'LB') {
+    state.runs += 1;
+    if (type === 'B') state.extras.b += 1; else state.extras.lb += 1;
+    bowl.bowlBalls += 1; bowl.matchBowlBalls += 1; state.legalBalls += 1;
+    state.freeHit = false;
+    curOver.push(type);
+    checkEndOfOver();
+  }
+  saveState(); renderAll();
+}
+
+function addWicket() {
+  const type = document.getElementById('dismissType').value;
+  if (state.freeHit && !['Run Out', 'Retired Hurt', 'Retired Out'].includes(type)) {
+    alert('Free Hit! Only Run Out / Retired counts.');
+    return;
+  }
+  snapshot();
+  const bat = state.players[state.strikerId];
+  const bowl = state.players[state.bowlerId];
+  bat.balls += 1; bat.dismissal = type;
+  bowl.bowlBalls += 1; bowl.matchBowlBalls += 1;
+  if (!['Run Out', 'Retired Hurt', 'Retired Out'].includes(type)) {
+    bowl.wickets += 1; bowl.matchBowlW += 1;
+  }
+  state.wickets += 1;
+  state.legalBalls += 1;
+  state.freeHit = false;
+  state.fow.push(`${state.runs}-${state.wickets} (${bat.name}, ${oversStr()} ov)`);
+  state.overHistory[state.overHistory.length - 1].push('W');
+  state.logs.unshift(`WICKET! ${bat.name} ${type} b ${bowl.name} at ${state.runs}/${state.wickets}`);
+  state.partnershipRuns = 0; state.partnershipBalls = 0;
+
+  const nextBat = Object.values(state.players).find(p => p.id !== state.strikerId && p.id !== state.nonStrikerId);
+  if (nextBat) state.strikerId = nextBat.id;
+  checkEndOfOver();
+  saveState(); renderAll();
+}
+
+function addFieldNote(note) {
+  const bat = state.players[state.strikerId];
+  bat.droppedCatches += 1;
+  state.logs.unshift(`${note} involving ${bat.name}`);
+  saveState(); renderAll();
+}
+
+function addSavedRuns() {
+  const val = Number(document.getElementById('savedRunsInput').value || 0);
+  if (!val) return;
+  const bowl = state.players[state.bowlerId];
+  bowl.savedRuns += val;
+  state.logs.unshift(`${val} runs saved by fielding side`);
+  document.getElementById('savedRunsInput').value = '';
+  saveState(); renderAll();
+}
+
+function checkEndOfOver() {
+  if (state.legalBalls % 6 === 0) {
+    state.worm.push(state.runs);
+    state.overHistory.push([]);
+    swapStrike();
+  }
+}
+
+function swapStrike() {
+  [state.strikerId, state.nonStrikerId] = [state.nonStrikerId, state.strikerId];
+}
+document.getElementById('btnSwap').onclick = () => { swapStrike(); saveState(); renderAll(); };
+
+function declareInnings() {
+  Object.values(state.players).forEach(p => {
+    p.matches += 1;
+    p.runs += p.matchBatRuns;
+    if (p.dismissal === 'Not Out') p.notOuts += 1;
+    if (p.matchBatRuns >= 100) p.hundreds += 1;
+    else if (p.matchBatRuns >= 50) p.fifties += 1;
+    else if (p.matchBatRuns >= 30) p.thirties += 1;
+    if (p.matchBowlW >= 5) p.fiveW += 1;
+    else if (p.matchBowlW >= 3) p.threeW += 1;
+    if (p.matchBowlW > p.bestBowling.w || (p.matchBowlW === p.bestBowling.w && p.matchBowlR < p.bestBowling.r)) {
+      p.bestBowling = { w: p.matchBowlW, r: p.matchBowlR };
+    }
+    p.recentForm.unshift(`${p.matchBatRuns}r/${p.matchBowlW}w`);
+    p.recentForm = p.recentForm.slice(0, 5);
+    p.matchBatRuns = 0; p.matchBowlW = 0; p.matchBowlR = 0; p.matchBowlBalls = 0;
+  });
+  state.logs.unshift('Innings Declared & Career Stats Updated!');
+  saveState(); renderAll();
+}
+document.getElementById('btnDeclare').onclick = declareInnings;
+
+function oversStr() {
+  return `${Math.floor(state.legalBalls / 6)}.${state.legalBalls % 6}`;
+}
+
+function applySetup() {
+  state.teamA = document.getElementById('teamAInput').value || 'Team A';
+  state.teamB = document.getElementById('teamBInput').value || 'Team B';
+  state.oversLimit = Number(document.getElementById('oversLimitInput').value || 20);
+  state.toss = document.getElementById('tossInput').value || '-';
+  state.format = document.getElementById('formatSelect').value;
+  state.rules = {
+    nbRun: document.getElementById('ruleNbRun').checked,
+    wdRun: document.getElementById('ruleWdRun').checked,
+    freeHit: document.getElementById('ruleFreeHit').checked
+  };
+  saveState(); renderAll();
+}
+
+function resetMatch() {
+  if (!confirm('Reset current match? Lifetime players will stay.')) return;
+  const keepPlayers = state.players;
+  const keepSeries = state.testSeries;
+  const keepTour = state.tournaments;
+  const keepFb = state.firebaseUrl;
+  state = defaultState();
+  state.players = keepPlayers;
+  state.testSeries = keepSeries;
+  state.tournaments = keepTour;
+  state.firebaseUrl = keepFb;
+  saveState(); renderAll();
+}
+
+function addSeriesItem(type) {
+  if (type === 'test') {
+    const val = document.getElementById('testSeriesName').value.trim();
+    if (!val) return;
+    state.testSeries.push(`${val} — ${state.teamA} vs ${state.teamB} (${state.runs}/${state.wickets})`);
+    document.getElementById('testSeriesNam
